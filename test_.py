@@ -1,6 +1,4 @@
-import pytest 
-
-from serialize import encode_bool, encode_data, decode_data
+from serialize import encode_data, decode_data
 
 
 def test_encode_string():
@@ -36,3 +34,12 @@ def test_encode_double():
 def test_decode_double():
     assert decode_data(",0.23\r\n") == 0.23
     assert decode_data(",223.423\r\n") == 223.423
+    
+def test_encode_array():
+    assert encode_data([1, 2, 3]) == "*3\r\n:1\r\n:2\r\n:3\r\n"
+    assert encode_data([1, [1, 2, 3]]) == "*2\r\n:1\r\n*3\r\n:1\r\n:2\r\n:3\r\n"
+    
+    
+def test_decode_array():
+    assert decode_data("*3\r\n:1\r\n:2\r\n:3\r\n") == [1, 2, 3]
+    assert decode_data("*2\r\n:1\r\n*3\r\n:1\r\n:2\r\n:3\r\n") == [1, [1, 2, 3]]
