@@ -2,8 +2,8 @@ from __future__ import annotations
 from typing import TypeAlias, Union
 
 
-NestedList: TypeAlias = list[Union[str, int, None, "NestedList"]]
-
+NestedList: TypeAlias = list[Union[str, int, float, bool, None, "NestedList"]]
+SerializeableType = str | int | float | bool | None | NestedList
 
 def encode_string(value: str) -> str:
     # https://redis.io/docs/latest/develop/reference/protocol-spec/#simple-strings
@@ -67,32 +67,36 @@ def encode_double(value: float) -> str:
 def decode_double(value: str) -> float:
     return float(value.lstrip(",").rstrip("\r\n"))
 
-def encode_data(value: str | int | NestedList | None, use_bulk: bool = False) -> str:
-    if isinstance(value, str):
+def encode_data(value: SerializeableType, use_bulk: bool = False) -> str:
+    if value is None:
+        return "$-1\r\n"
+    
+    if isinstance(value, bool):
+        return encode_bool(value)
+    elif isinstance(value, int):
+        return encode_integer(value)
+    elif isinstance(value, float):
+        return encode_double(value)
+    elif isinstance(value, str):
         if use_bulk:
             return encode_bulk_string(value)
         return encode_string(value)
-    elif isinstance(value, int):
-        return encode_integer(value)
     else:
         return encode_array(value)
 
-def decode_data(value: str) -> str | int | NestedList | None:
+def decode_data(value: str) -> SerializeableType:
     if value.startswith("+"):
         return decode_string(value)
     elif value.startswith("$"):
         return decode_bulk_string(value)
     elif value.startswith(":"):
         return decode_integer(value)
+    elif value.startswith("#"):
+        return decode_bool(value)
+    elif value.startswith(","):
+        return decode_double(value)
     elif isinstance(value, list):
         return decode_array(value)
     else:
         return None
 
-
-def main():
-    true = decode_data("*-1\r\n")
-    print(f"{true =}")
-
-if __name__ == "__main__":
-    main()
