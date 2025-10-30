@@ -38,7 +38,7 @@ def encode_array(values: NestedList | None) -> str:
     if not values:
         # this handles the case for None
         return "$-1\r\n"
-    encoded_data = "".join([encode_data(value) for value in values])
+    encoded_data = "".join([encode_data(value, True) for value in values])
     return f"*{len(values)}\r\n{encoded_data}"
 
 def decode_array(value: str) -> NestedList | None:
@@ -46,14 +46,14 @@ def decode_array(value: str) -> NestedList | None:
     if value == "*-1\r\n":
         return None
     head, *_ = value.split("\r\n")
-    data_len = int(head.strip("*"))
-    body = value.lstrip(head).lstrip("\r\n").rstrip("\r\n")
-    print(f"{body = }")
-    decoded_data: NestedList = []
-    for chunk in body.splitlines():
-        decoded_data.append(decode_data(chunk))
-        print(f"Chunk: {chunk}")
-    return decoded_data
+    data_len = int(head.lstrip("*"))
+    body = value.lstrip(head).lstrip("\r\n")
+    data = extract_data(body, data_len)
+    return [decode_data(i) for i in data]
+   
+def extract_data(value: str, length: int) -> list[str]:
+    # :1\r\n:2\r\n:3\r\n  3
+    return [f"{x}\r\n" for x in value.split("\r\n") if x]
     
 def encode_bool(value: bool) -> str:
     return f"#{'t' if value else 'f'}\r\n"
@@ -67,9 +67,15 @@ def encode_double(value: float) -> str:
 def decode_double(value: str) -> float:
     return float(value.lstrip(",").rstrip("\r\n"))
 
-def encode_data(value: SerializeableType, use_bulk: bool = False) -> str:
+def encode_data(value: SerializeableType, use_bulk: bool = False) -> str: # noqa
     if value is None:
         return "$-1\r\n"
+        
+    if isinstance(value, str):   
+        length = len(value.split(" "))
+        if length > 1:
+            use_bulk = True
+            value: list[SerializeableType] = value.split(" ") # noqa
     
     if isinstance(value, bool):
         return encode_bool(value)
@@ -95,7 +101,7 @@ def decode_data(value: str) -> SerializeableType:
         return decode_bool(value)
     elif value.startswith(","):
         return decode_double(value)
-    elif isinstance(value, list):
+    elif value.startswith("*"):
         return decode_array(value)
     else:
         return None
